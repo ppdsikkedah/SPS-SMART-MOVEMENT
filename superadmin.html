@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Super Admin · MOMENT SPS</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f4f5f9;color:#14233f;font:15px system-ui,sans-serif}
+header{background:#11233f;color:#fff;padding:18px;border-bottom:4px solid #d9b36c;display:flex;justify-content:space-between;align-items:center;gap:10px}
+header small{display:block;color:#d9b36c}main{max-width:760px;margin:auto;padding:16px}
+.c{background:#fff;border:1px solid #e3e7ee;border-radius:18px;padding:20px;margin-bottom:16px}h2{margin:0 0 12px;font-size:18px}
+label{display:block;font-weight:700;margin-bottom:12px}input{width:100%;margin-top:6px;padding:13px;font:inherit;border:1px solid #d5dbe5;border-radius:10px}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;background:#11233f;color:#fff;margin:0 6px 6px 0}
+button.g{background:#d9b36c;color:#11233f}button.l{background:#edf0f5;color:#11233f}button:disabled{opacity:.5}
+.u{border-top:1px solid #e3e7ee;padding:12px 0}.off{color:#b42318}pre{white-space:pre-wrap;font:inherit;background:#f4f5f9;padding:12px;border-radius:10px}a{color:#11233f}
+</style></head><body>
+<header><div><small>PPD SIK · SEKTOR PENGURUSAN SEKOLAH</small><b>MOMENT SPS · Super Admin</b></div><button id="out" class="g" hidden>Log Keluar</button></header>
+<main>
+<p id="msg" role="status"></p>
+<form id="login" class="c"><h2>Log Masuk Super Admin</h2>
+<label>Username / E-mel<input name="email" required autocapitalize="none" autocomplete="username"></label>
+<label>Kata Laluan<input name="password" type="password" required autocomplete="current-password"></label><button>Log Masuk</button></form>
+<div id="panel" hidden>
+<form id="new" class="c" autocomplete="off"><h2>Jana Akaun Baharu</h2>
+<label>Username<input name="email" required pattern="[A-Za-z0-9._\-]{3,30}" placeholder="aisyah" autocapitalize="none"></label>
+<label>Nama Penuh<input name="nama" required></label>
+<label>Kata Laluan<input name="password" id="pw" type="password" required minlength="8" autocomplete="new-password"></label>
+<button type="button" class="g" id="gen">Jana Rawak</button><button type="button" class="l" id="eye">Tunjuk</button><button>Daftar Akaun</button></form>
+<div id="done" class="c" hidden><h2>Maklumat log masuk</h2><pre id="info"></pre><button id="copy" class="g">Salin Maklumat Log Masuk</button></div>
+<form id="reset" class="c" hidden><h2>Tukar Kata Laluan: <span id="who"></span></h2>
+<label>Kata laluan baharu<input name="password" id="pw2" required minlength="8" autocomplete="off"></label>
+<button type="button" class="g" id="gen2">Jana Rawak</button><button>Simpan</button><button type="button" class="l" id="cancel">Batal</button></form>
+<div class="c"><h2>Senarai Akaun</h2><div id="list">Memuatkan…</div></div>
+</div>
+<p><a href="index.html">← Kembali ke Laman Utama</a></p>
+</main>
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbytSjFdY-r0bmWKNUHsJepZtWTKlMqJ-8SMatzrXjXAQMV-6p7lhMsqSPn6VnW_Blxe/exec'; // sama seperti API dalam index.html
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+let session=null,users=[],target=null;
+try{session=JSON.parse(sessionStorage.sps||'null')}catch(e){}
+const isSuper=u=>u&&['super','superadmin'].includes(u.role);
+const say=t=>{$('msg').textContent=t;if(t)scrollTo(0,0)};
+async function call(q){if(!API_URL)throw Error('API_URL belum diisi.');
+ const r=await(await fetch(API_URL,{method:'POST',body:JSON.stringify({...q,token:session?.token})})).json();
+ if(r.error){if(r.error.message.includes('log masuk semula'))logout();throw Error(r.error.message)}return r}
+function view(){const ok=isSuper(session?.me);$('login').hidden=ok;$('panel').hidden=$('out').hidden=!ok;if(ok)load().catch(e=>{say(e.message);$('list').textContent='Gagal dimuatkan.'})}
+function logout(){session=null;users=[];try{sessionStorage.removeItem('sps')}catch(e){}
+ ['login','new','reset'].forEach(i=>$(i).reset());$('info').textContent=$('list').textContent='';$('done').hidden=$('reset').hidden=true;view()}
+async function load(){users=(await call({op:'senarai'})).data;
+ $('list').innerHTML=users.map((u,i)=>`<div class="u"><b>${esc(u.nama)}</b> (${esc(u.email)})<br>${isSuper(u)?'Super Admin':'Admin'} · <span class="${u.aktif==='ya'?'':'off'}">${u.aktif==='ya'?'Aktif':'Tidak aktif'}</span>${isSuper(u)?'':`<br><br><button class="l" data-t="${i}">${u.aktif==='ya'?'Nyahaktifkan':'Aktifkan'}</button><button class="l" data-p="${i}">Tukar Kata Laluan</button>`}</div>`).join('')}
+const save=v=>call({op:'admin',v});
+function random(){const w=['Murni','Cekal','Bestari','Gemilang','Jaya','Mesra','Tekun','Cerdas','Harmoni','Wawasan','Setia','Ikhlas','Maju','Ceria','Padi','Bukit'],n=crypto.getRandomValues(new Uint32Array(3));return `${w[n[0]%16]}-${w[n[1]%16]}-${1000+n[2]%9000}`}
+function show(email,nama,pass){$('info').textContent=`MOMENT SPS\nNama: ${nama}\nUsername: ${email}\nKata Laluan: ${pass}\nLaman: ${new URL('index.html',location.href).href}`;$('done').hidden=false;$('copy').textContent='Salin Maklumat Log Masuk';$('done').scrollIntoView()}
+function submit(id,fn){$(id).onsubmit=async e=>{e.preventDefault();say('');const b=e.submitter;b.disabled=true;
+ try{await fn(Object.fromEntries(new FormData(e.target)),e.target)}catch(x){say(x.message)}b.disabled=false}}
+submit('login',async(v,f)=>{const r=await call({op:'login',...v});if(!isSuper(r.user))throw Error('Akaun ini bukan Super Admin.');
+ session={token:r.token,me:r.user};try{sessionStorage.sps=JSON.stringify(session)}catch(e){}f.reset();view()});
+submit('new',async(v,f)=>{v.email=v.email.trim().toLowerCase();await save({...v,aktif:'ya',baharu:true});f.reset();say('Akaun berjaya didaftarkan.');show(v.email,v.nama,v.password);await load()});
+submit('reset',async(v,f)=>{const u=target;await save({email:u.email,nama:u.nama,aktif:u.aktif,password:v.password});f.reset();f.hidden=true;say('Kata laluan ditukar.');show(u.email,u.nama,v.password)});
+$('list').onclick=async e=>{const b=e.target,{t,p}=b.dataset;
+ if(p){target=users[p];$('who').textContent=target.nama;$('reset').hidden=false;$('reset').scrollIntoView()}
+ if(t){const u=users[t];b.disabled=true;try{await save({email:u.email,nama:u.nama,aktif:u.aktif==='ya'?'tidak':'ya'});say('Status dikemas kini.');await load()}catch(x){say(x.message);b.disabled=false}}};
+$('gen').onclick=()=>{$('pw').value=random();$('pw').type='text';$('eye').textContent='Sorok'};
+$('eye').onclick=()=>{const h=$('pw').type==='password';$('pw').type=h?'text':'password';$('eye').textContent=h?'Sorok':'Tunjuk'};
+$('gen2').onclick=()=>$('pw2').value=random();
+$('cancel').onclick=()=>{$('reset').reset();$('reset').hidden=true};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('info').textContent);$('copy').textContent='Disalin ✓'}catch(e){say('Tidak dapat menyalin. Sila salin secara manual.')}};
+$('out').onclick=()=>{say('');logout()};
+view();
+</script></body></html>
