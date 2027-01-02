@@ -224,7 +224,7 @@ const inp=(n,l,t='text',ph='',x='')=>`<label>${l}<input name="${n}" type="${t}" 
 const area=(n,l,ph)=>`<label class="w">${l}<textarea name="${n}" rows="3" placeholder="${ph}"></textarea></label>`;
 const sel=(n,l,o,x='')=>`<label>${l}<select name="${n}" ${x}>${o}</select></label>`;
 const opt=a=>a.map(v=>`<option>${v}</option>`).join('');
-const auth=()=>!db?'<p><b>Belum disambungkan ke Google Sheets: data tidak akan disimpan.</b></p>':user?`<p>Log masuk: <span id="who"></span> <button data-do="out">Log keluar</button></p>`:`<form id="login" class="fc">${inp('email','Username / E-mel','text','','required')}${inp('password','Kata laluan','password','','required')}<div class="w"><button>Log masuk</button></div></form>`;
+const auth=()=>a!==4?(db?'':'<p><b>Belum disambungkan.</b></p>'):!db?'<p><b>Belum disambungkan ke Google Sheets: data tidak akan disimpan.</b></p>':user?`<p>Log masuk: <span id="who"></span> <button data-do="out">Log keluar</button></p>`:`<form id="login" class="fc">${inp('email','Username / E-mel','text','','required')}${inp('password','Kata laluan','password','','required')}<div class="w"><button>Log masuk</button></div></form>`;
 C[2]=()=>['Daftar Pergerakan Pegawai',auth()+`<p>Lengkapkan maklumat sebelum atau selepas lawatan mengikut prosedur pejabat.</p><form id="mv" class="fc">${inp('nama_pegawai','Nama pegawai *','text','Nama penuh pegawai','required')}${inp('jawatan_unit','Jawatan / Unit','text','Contoh: Pegawai SPS / Unit Menengah')}${inp('tarikh','Tarikh lawatan *','date','','required')}${inp('masa_keluar','Masa keluar','time')}${inp('masa_kembali','Masa kembali','time')}${inp('lokasi','Sekolah / lokasi *','text','Nama sekolah','required')}${sel('tujuan','Tujuan pergerakan *','<option value="">Pilih tujuan</option>'+opt(['Pemantauan','Bimbingan','Mesyuarat','Taklimat / Program','Lain-lain']),'required')}${inp('ahli_bersama','Ahli / pegawai bersama','text','Nama pegawai lain (jika berkaitan)')}${area('catatan','Catatan ringkas / agenda','Nyatakan fokus lawatan atau agenda utama...')}<div class="w"><button>Simpan pergerakan</button><button type="reset" class="l">Kosongkan</button></div></form>`];
 C[3]=()=>['One Page Report (OPR)',auth()+`<p>Pilih rekod lawatan dan lengkapkan dapatan untuk menghasilkan OPR.</p><div class="fc">${sel('pick','Pilih rekod lawatan','<option value="">Pilih rekod</option>','id="pick" class="w"')}<div><button data-do="load">Muat rekod</button></div></div><form id="opr" class="fc">${inp('tajuk','Tajuk aktiviti / pemantauan *','text','Contoh: Pemantauan Kesiapsiagaan Sekolah 2027','required')}${inp('tarikh_pelaksanaan','Tarikh pelaksanaan','date')}${area('objektif','Objektif','Nyatakan objektif aktiviti...')}${area('ringkasan','Ringkasan pelaksanaan','Aktiviti yang dilaksanakan...')}${area('dapatan','Dapatan / isu utama','Dapatan pemantauan, isu dan evidens...')}${area('tindakan','Tindakan susulan / pegawai bertanggungjawab','Tindakan, pihak bertanggungjawab dan tempoh...')}${area('impak','Impak / keberhasilan','Impak kepada sekolah, pengurusan atau murid...')}${inp('disediakan_oleh','Disediakan oleh','text','Nama pegawai')}${sel('status','Status tindakan',opt(['Dalam tindakan','Belum bermula','Selesai']))}<div class="w"><button>Jana / kemas kini OPR</button><button type="button" class="g" data-do="print">Cetak / Simpan PDF</button></div></form><div id="rpt" class="fc"><div class="w">SEKTOR PENGURUSAN SEKOLAH · PPD SIK<h3>ONE PAGE REPORT (OPR)</h3><div id="out">Pilih rekod dan jana OPR untuk memaparkan laporan.</div></div></div>`];
 async function fill(){const w=$('who');if(w)w.textContent=user.email;const s=$('pick');if(!s||!db)return;
@@ -235,7 +235,8 @@ const B=$('body');new MutationObserver(()=>{if($('pick')?.options.length===1||$(
 B.addEventListener('keydown',e=>e.stopPropagation());
 B.addEventListener('click',async e=>{const d=e.target.dataset.do;if(!d)return;
  if(d==='print'){if(!$('out').querySelector('h4'))return alert('Jana OPR dahulu.');print()}
- if(d==='out'){await db.auth.signOut();user=null;draw()}
+ if(d==='new')draw();
+  if(d==='out'){await db.auth.signOut();user=null;editing=null;draw()}
  if(d==='load'){const m=moves.find(x=>x.id===$('pick').value);if(!m)return alert('Pilih rekod.');
   const r=await db.from('opr_records').select('*').eq('movement_id',m.id).maybeSingle();if(r.error)return alert(r.error.message);
   cur={m,o:r.data};pics=r.data?.data?.gambar||[];const f=$('opr');f.reset();const v=r.data?{...r.data.data,...r.data}:{sekolah:m.lokasi,tempat:m.lokasi,tajuk:m.tujuan+' - '+m.lokasi,tarikh_pelaksanaan:m.tarikh,disediakan_oleh:m.nama_pegawai};
@@ -246,13 +247,13 @@ function report(o){const out=$('out');out.textContent='';const add=(t,x)=>{out.a
 B.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));for(const k in v)if(v[k]==='')v[k]=null;
  if(!db)return alert('Belum disambungkan ke Google Sheets. Data tidak disimpan.');
  if(f.id==='login'){const r=await db.auth.signInWithPassword(v);if(r.error)return alert(r.error.message);user=r.data.user;return draw()}
- if(!user)return alert('Sila log masuk dahulu.');
+ 
  const btn=f.querySelector('button');btn.disabled=true;
  try{if(f.id==='mv'){const r=await(editing?db.from('movement_records').update(v).eq('id',editing.id).eq('version',editing.version):db.from('movement_records').insert(v));if(r.error)return alert(r.error.message);if(!r.data.length)return alert('Rekod telah diubah oleh admin lain. Buka semula dari Rekod.');editing=null;f.reset();alert('Pergerakan disimpan.')}
-  else{if(!cur)return alert('Pilih dan muat rekod lawatan dahulu.');const t=db.from('opr_records'),row=pack(v);
-   const r=await(cur.o?t.update(row).eq('id',cur.o.id).eq('version',cur.o.version):t.insert({...row,movement_id:cur.m.id})).select();
-   if(r.error)return alert(r.error.message);if(!r.data.length)return alert('Rekod ini telah diubah oleh admin lain. Salin perubahan anda, kemudian muat semula rekod.');
-   cur.o=r.data[0];report();await savePng();alert('OPR disimpan.')}}finally{btn.disabled=false}});
+  else{cur=cur||{o:null};const c=cur;if(c.o&&me?.role!=='super')return alert('OPR ini sudah disimpan. Hanya Super Admin boleh mengemas kini.');const t=db.from('opr_records'),row=pack(v);
+   const r=await(c.o?t.update(row).eq('id',c.o.id).eq('version',c.o.version):t.insert({...row,movement_id:''})).select();
+   if(r.error)return alert(r.error.message);if(!r.data.length)return alert('Rekod ini telah diubah oleh admin lain. Salin perubahan anda, kemudian mulakan semula.');
+   c.o=r.data[0];if(cur===c){report();await savePng()}alert('OPR disimpan.')}}finally{btn.disabled=false}});
 db?.auth.getSession().then(r=>{user=r.data.session?.user||null;if(a>0)draw()});
 </script>
 <style>#rpt{display:block;background:#fff;color:#172033;border:1px solid #ddd;padding:22px;font-size:11px;text-align:left;--k:#1b365d}
@@ -265,14 +266,14 @@ const esc=s=>String(s||'—').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const COLS=['tajuk','tarikh_pelaksanaan','objektif','ringkasan','dapatan','tindakan','impak','disediakan_oleh','status'];
 const pack=v=>{const o={data:{gambar:pics}};for(const k in v)(COLS.includes(k)?o:o.data)[k]=v[k];return o};
 const head=t=>`<h3 class="w">${t}</h3>`;
-C[3]=()=>['One Page Report (OPR)',auth()+`<div class="fc">${sel('pick','Pilih rekod lawatan','<option value="">Pilih rekod</option>','id="pick"')}<div><button data-do="load">Muat rekod</button></div></div><form id="opr" class="fc">
+C[3]=()=>(cur=null,pics=[],['One Page Report (OPR)',auth()+`<form id="opr" class="fc">
 ${head('01 · Templat & identiti')}${inp('warna','Warna tema','color','','value="#1b365d"')}${inp('sekolah','Nama sekolah')}
 ${head('02 · Maklumat program')}${inp('tajuk','Tajuk aktiviti / pemantauan *','text','','required')}${inp('tarikh_pelaksanaan','Tarikh pelaksanaan','date')}${inp('unit','Bidang / unit')}${inp('tempat','Tempat')}${inp('sasaran','Sasaran')}${inp('anjuran','Anjuran / kerjasama')}
 ${head('03 · Kandungan laporan')}${area('latar','Latar belakang / tujuan','')}${area('objektif','Objektif','')}${area('ringkasan','Pelaksanaan / aktiviti utama','')}${area('impak','Impak / keberhasilan','')}${area('kekuatan','Kekuatan','')}${area('dapatan','Isu / cabaran','')}${area('tindakan','Penambahbaikan & tindakan susulan','')}${area('rumusan','Rumusan','')}
 ${head('04 · Data & pencapaian')}${inp('peserta','Peserta','number')}${inp('hadir','Kehadiran %','number')}
 ${head('05 · Gambar (maksimum 4)')}<input class="w" type="file" id="img" accept="image/*" multiple>
 ${head('06 · Pengesahan')}${inp('disediakan_oleh','Disediakan oleh')}${inp('disemak','Disemak oleh')}${inp('disahkan','Disahkan oleh')}${sel('status','Status tindakan',opt(['Dalam tindakan','Belum bermula','Selesai']))}
-<div class="w"><button>Jana / kemas kini OPR</button><button type="button" class="g" data-do="print">Cetak / Simpan PDF</button><button type="button" class="l" data-do="png">Muat turun PNG</button></div></form><h3>Pratonton laporan (langsung)</h3><div id="rpt"><div id="out">Mula mengisi untuk melihat pratonton.</div></div>`];
+<div class="w"><button>Jana / kemas kini OPR</button><button type="button" class="g" data-do="print">Cetak / Simpan PDF</button><button type="button" class="l" data-do="png">Muat turun PNG</button><button type="button" class="l" data-do="new">OPR baharu</button></div></form><h3>Pratonton laporan (langsung)</h3><div id="rpt"><div id="out">Mula mengisi untuk melihat pratonton.</div></div>`]);
 report=()=>{const v=Object.fromEntries(new FormData($('opr'))),s=(t,k)=>`<div><h5>${t}</h5><p>${esc(v[k])}</p></div>`;$('rpt').style.setProperty('--k',v.warna);
 $('out').innerHTML=`<header>${esc(v.sekolah)}<h4>${esc(v.tajuk)}</h4>ONE PAGE REPORT · ${esc(v.unit)}</header><p><b>Tarikh:</b> ${esc(v.tarikh_pelaksanaan)} · <b>Tempat:</b> ${esc(v.tempat)} · <b>Sasaran:</b> ${esc(v.sasaran)} · <b>Anjuran:</b> ${esc(v.anjuran)}</p><div class="two">${s('Latar Belakang','latar')+s('Objektif','objektif')+s('Pelaksanaan','ringkasan')+s('Impak & Pencapaian','impak')+s('Kekuatan','kekuatan')+s('Isu / Cabaran','dapatan')+s('Tindakan Susulan','tindakan')+s('Rumusan','rumusan')}</div><p><b>Peserta:</b> ${esc(v.peserta)} · <b>Kehadiran:</b> ${esc(v.hadir)}% · <b>Status:</b> ${esc(v.status)}</p><div class="two pics">${pics.map(p=>`<img src="${p}">`).join('')}</div><div class="two">${s('Disediakan oleh','disediakan_oleh')+s('Disemak oleh','disemak')+s('Disahkan oleh','disahkan')}</div>`};
 const shot=async()=>(await html2canvas($('rpt'),{scale:2})).toDataURL('image/png');
@@ -283,13 +284,13 @@ B.addEventListener('change',async e=>{if(e.target.id!=='img')return;pics=await P
 B.addEventListener('click',async e=>{if(e.target.dataset.do!=='png')return;const l=document.createElement('a');l.href=await shot();l.download='OPR.png';l.click()});
 C[1]=()=>['Dashboard SPS',auth()+grid([['Jumlah pergerakan','d1'],['Sekolah dilawati','d2'],['OPR dijana','d3']].map(([t,i])=>box(t,`<div class="num" id="${i}">–</div>`)))+'<h3>OPR terkini</h3><div id="latest" class="grid"></div>'];
 async function stats(){if(!db||!$('d1'))return;
- const [m,o]=await Promise.all([db.from('movement_records').select('lokasi,nama_pegawai,id'),db.from('opr_records').select('movement_id,tajuk,tarikh_pelaksanaan,status,image_path',{count:'exact'}).order('updated_at',{ascending:false}).limit(3)]);
+ const [m,o]=await Promise.all([db.from('movement_records').select('lokasi,nama_pegawai,id'),db.from('opr_records').select('movement_id,tajuk,tarikh_pelaksanaan,status,image_path,disediakan_oleh',{count:'exact'}).order('updated_at',{ascending:false}).limit(3)]);
  if(m.error||o.error||!$('d1'))return;
  $('d1').textContent=m.data.length;$('d2').textContent=new Set(m.data.map(x=>x.lokasi.trim().toLowerCase())).size;$('d3').textContent=o.count;
  const cards=await Promise.all(o.data.map(async x=>{const r=m.data.find(y=>y.id===x.movement_id)||{},u=x.image_path?(await db.storage.from('opr-images').createSignedUrl(x.image_path,3600)).data?.signedUrl:'';
-  return `<div class="box">${user&&u?`<img src="${u}" alt="" data-img="${u}" style="width:100%;cursor:pointer">`:''}<h3>${esc(x.tajuk)}</h3><p>${esc(r.nama_pegawai)} • ${esc(r.lokasi)} • ${esc(x.tarikh_pelaksanaan)} • ${esc(x.status)}</p>${!user?'<span class="tag">Log masuk untuk melihat OPR</span>':u?`<button class="btn" data-img="${u}">Lihat OPR</button>`:'<span class="tag">Imej OPR belum tersedia</span>'}</div>`}));
+  return `<div class="box">${u?`<img src="${u}" alt="" data-img="${u}" style="width:100%;cursor:pointer">`:''}<h3>${esc(x.tajuk)}</h3><p>${esc(r.nama_pegawai||x.disediakan_oleh)} • ${esc(r.lokasi)} • ${esc(x.tarikh_pelaksanaan)} • ${esc(x.status)}</p>${u?`<button class="btn" data-img="${u}">Lihat OPR</button> <a class="btn" href="https://drive.google.com/uc?export=download&id=${x.image_path}">Muat turun</a>`:'<span class="tag">Imej OPR belum tersedia</span>'}</div>`}));
  if($('latest'))$('latest').innerHTML=cards.join('')}
-B.addEventListener('click',e=>{const u=e.target.dataset.img;if(!u||!user)return;$('dlg').style.width='min(94vw,800px)';$('dc').innerHTML=`<img src="${u}" alt="OPR" style="width:100%"><p><a href="${u}" target="_blank" rel="noopener">Buka imej penuh</a></p>`;$('dlg').showModal()});
+B.addEventListener('click',e=>{const u=e.target.dataset.img;if(!u)return;$('dlg').style.width='min(94vw,800px)';$('dc').innerHTML=`<img src="${u}" alt="OPR" style="width:100%"><p><a href="${u}" target="_blank" rel="noopener">Buka imej penuh</a></p>`;$('dlg').showModal()});
 new MutationObserver(()=>{if($('d1')?.textContent==='–')stats()}).observe(B,{childList:true});
 db?.channel('live').on('postgres_changes',{event:'*',schema:'public'},stats).subscribe();
 </script>
@@ -299,7 +300,7 @@ C[4]=()=>['Rekod & Analisis',auth()+'<div id="rk">Memuatkan…</div>'+(me?.role=
 async function rekod(){const el=$('rk');if(!el)return;if(!db)return el.textContent='Belum disambungkan.';
  const r=await db.from('movement_records').order('tarikh');if(r.error)return el.textContent=r.error.message;list=r.data;
  const n={};list.forEach(m=>n[m.lokasi]=(n[m.lokasi]||0)+1);
- el.innerHTML=`<div class="fc"><div class="w" style="overflow-x:auto"><b>Lawatan mengikut sekolah:</b> ${Object.entries(n).map(([k,v])=>`${esc(k)} (${v})`).join(', ')||'Tiada rekod'}<table style="width:100%;margin-top:10px">${list.map(m=>`<tr><td>${esc(m.tarikh)}</td><td>${esc(m.nama_pegawai)}</td><td>${esc(m.lokasi)}</td><td>${esc(m.tujuan)}</td><td>${me?`<button data-edit="${m.id}">Kemas kini</button>`:''}${me?.role==='super'?`<button class="l" data-del="${m.id}">Padam</button>`:''}</td></tr>`).join('')}</table></div></div>`}
+ el.innerHTML=`<div class="fc"><div class="w" style="overflow-x:auto"><b>Lawatan mengikut sekolah:</b> ${Object.entries(n).map(([k,v])=>`${esc(k)} (${v})`).join(', ')||'Tiada rekod'}<table style="width:100%;margin-top:10px">${list.map(m=>`<tr><td>${esc(m.tarikh)}</td><td>${esc(m.nama_pegawai)}</td><td>${esc(m.lokasi)}</td><td>${esc(m.tujuan)}</td><td>${me?.role==='super'?`<button data-edit="${m.id}">Kemas kini</button>`:''}${me?.role==='super'?`<button class="l" data-del="${m.id}">Padam</button>`:''}</td></tr>`).join('')}</table></div></div>`}
 new MutationObserver(()=>{if($('rk')?.textContent==='Memuatkan…')rekod()}).observe(B,{childList:true});
 B.addEventListener('click',async e=>{const{edit,del}=e.target.dataset;
  if(edit){editing=list.find(x=>x.id===edit);go(2);[...$('mv').elements].forEach(x=>{if(x.name)x.value=editing[x.name]||''})}
@@ -311,7 +312,8 @@ B.addEventListener('submit',async e=>{if(e.target.id!=='adm')return;e.stopImmedi
 <style>.who p{white-space:pre-line;overflow-wrap:anywhere}</style>
 <a href="superadmin.html" style="position:fixed;right:12px;bottom:12px;z-index:99;background:#11233f;color:#d9b36c;padding:8px 12px;border-radius:20px;font:12px sans-serif;text-decoration:none">Super Admin</a>
 <script>
-[2,3,4].forEach(i=>{const f=C[i];C[i]=()=>user?f():[f()[0],auth()+'<p><b>Sila log masuk untuk mengakses bahagian ini.</b></p>']});
-if(a>1)draw();
+setInterval(()=>{if(a===4&&!$('rk')?.textContent.includes('Sahkan'))rekod()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){stats();rekod()}});
+if(a>0)draw();
 </script>
 </body></html>
