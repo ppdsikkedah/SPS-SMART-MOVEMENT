@@ -283,12 +283,13 @@ B.addEventListener('change',async e=>{if(e.target.id!=='img')return;pics=await P
 B.addEventListener('click',async e=>{if(e.target.dataset.do!=='png')return;const l=document.createElement('a');l.href=await shot();l.download='OPR.png';l.click()});
 C[1]=()=>['Dashboard SPS',auth()+grid([['Jumlah pergerakan','d1'],['Sekolah dilawati','d2'],['OPR dijana','d3']].map(([t,i])=>box(t,`<div class="num" id="${i}">–</div>`)))+'<h3>OPR terkini</h3><div id="latest" class="grid"></div>'];
 async function stats(){if(!db||!$('d1'))return;
- const [m,o]=await Promise.all([db.from('movement_records').select('lokasi,nama_pegawai,id'),db.from('opr_records').select('movement_id,tajuk,tarikh_pelaksanaan,status,image_path',{count:'exact'}).order('updated_at',{ascending:false}).limit(6)]);
+ const [m,o]=await Promise.all([db.from('movement_records').select('lokasi,nama_pegawai,id'),db.from('opr_records').select('movement_id,tajuk,tarikh_pelaksanaan,status,image_path',{count:'exact'}).order('updated_at',{ascending:false}).limit(3)]);
  if(m.error||o.error||!$('d1'))return;
  $('d1').textContent=m.data.length;$('d2').textContent=new Set(m.data.map(x=>x.lokasi.trim().toLowerCase())).size;$('d3').textContent=o.count;
  const cards=await Promise.all(o.data.map(async x=>{const r=m.data.find(y=>y.id===x.movement_id)||{},u=x.image_path?(await db.storage.from('opr-images').createSignedUrl(x.image_path,3600)).data?.signedUrl:'';
-  return `<div class="box">${u?`<a href="${u}" target="_blank"><img src="${u}" style="width:100%"></a>`:''}<h3>${esc(x.tajuk)}</h3><p>${esc(r.nama_pegawai)} • ${esc(r.lokasi)} • ${esc(x.tarikh_pelaksanaan)} • ${esc(x.status)}</p></div>`}));
+  return `<div class="box">${user&&u?`<img src="${u}" alt="" data-img="${u}" style="width:100%;cursor:pointer">`:''}<h3>${esc(x.tajuk)}</h3><p>${esc(r.nama_pegawai)} • ${esc(r.lokasi)} • ${esc(x.tarikh_pelaksanaan)} • ${esc(x.status)}</p>${!user?'<span class="tag">Log masuk untuk melihat OPR</span>':u?`<button class="btn" data-img="${u}">Lihat OPR</button>`:'<span class="tag">Imej OPR belum tersedia</span>'}</div>`}));
  if($('latest'))$('latest').innerHTML=cards.join('')}
+B.addEventListener('click',e=>{const u=e.target.dataset.img;if(!u||!user)return;$('dlg').style.width='min(94vw,800px)';$('dc').innerHTML=`<img src="${u}" alt="OPR" style="width:100%"><p><a href="${u}" target="_blank" rel="noopener">Buka imej penuh</a></p>`;$('dlg').showModal()});
 new MutationObserver(()=>{if($('d1')?.textContent==='–')stats()}).observe(B,{childList:true});
 db?.channel('live').on('postgres_changes',{event:'*',schema:'public'},stats).subscribe();
 </script>
